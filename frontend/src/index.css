@@ -10126,8 +10126,21 @@ li.is-overdue {
   -webkit-appearance: none;
 }
 
-.sold-course-sheet th:nth-child(3),
-.sold-course-sheet td:nth-child(3) {
+.sold-course-sheet th.kpi-row-num,
+.sold-course-sheet td.kpi-row-num {
+  width: 2rem;
+  min-width: 2rem;
+  padding-right: 0.25rem;
+  text-align: right;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--mo-text-muted);
+  white-space: nowrap;
+}
+
+/* Поток — колонка после № / Дата / Тип */
+.sold-course-sheet th:nth-child(4),
+.sold-course-sheet td:nth-child(4) {
   width: 1%;
   white-space: nowrap;
   padding-left: 0.25rem;

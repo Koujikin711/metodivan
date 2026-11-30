@@ -1807,6 +1807,20 @@ export function KpiPage() {
         <section className="mo-section space-y-3 p-3 sm:space-y-4 sm:p-4">
           <div>
             <h2 className="text-base font-semibold text-[var(--mo-text)] sm:text-lg">Пакеты и продажи услуг</h2>
+            {!manualQuery.isLoading ? (
+              <p className="mt-1 text-sm tabular-nums text-[var(--mo-text)]" aria-live="polite">
+                Продаж: <span className="font-semibold">{filteredManualSales.length}</span>
+                {listQuery.trim() || saleProductFilter !== "all" ? (
+                  <span className="mo-muted">
+                    {" "}
+                    · в фильтре
+                    {(manualQuery.data?.length ?? 0) !== filteredManualSales.length
+                      ? ` (из ${manualQuery.data?.length ?? 0})`
+                      : ""}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
             {isManager ? (
               <p className="kpi-confirm-notice" role="status">
                 Доплата после OK — на подтверждение бухгалтеру.
@@ -2246,7 +2260,7 @@ export function KpiPage() {
           </div>
 
           <ul className="space-y-2 pt-1 sm:hidden">
-            {filteredManualSales.map((s) => (
+            {filteredManualSales.map((s, idx) => (
               <li key={s.id} className="kpi-sale-card">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -2255,6 +2269,9 @@ export function KpiPage() {
                       className="truncate text-sm font-semibold text-[var(--mo-text)] underline-offset-2 hover:underline"
                       onClick={() => setPatientCard(manualSaleToPatientCard(s))}
                     >
+                      <span className="kpi-row-num mr-2 inline-block w-5 text-right tabular-nums mo-muted font-normal">
+                        {idx + 1}
+                      </span>
                       {s.client_name}
                     </button>
                     {canEditSaleMeta ? (
@@ -2416,6 +2433,7 @@ export function KpiPage() {
             <table className="sold-course-sheet w-full min-w-[72rem] text-left">
               <thead>
                 <tr className="sold-course-sheet__head border-b border-[var(--mo-border)]">
+                  <th className="kpi-row-num">№</th>
                   <th>Дата</th>
                   <th>Тип</th>
                   <th>Поток</th>
@@ -2429,8 +2447,9 @@ export function KpiPage() {
           </tr>
         </thead>
         <tbody>
-                {filteredManualSales.map((s) => (
+                {filteredManualSales.map((s, idx) => (
                   <tr key={s.id} className="border-b border-[var(--mo-border)]">
+                    <td className="kpi-row-num tabular-nums mo-muted">{idx + 1}</td>
                     <td className="whitespace-nowrap tabular-nums">
                       {s.sold_at ? formatSaleDtCompact(s.sold_at) : "—"}
                     </td>
