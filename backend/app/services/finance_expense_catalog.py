@@ -28,6 +28,8 @@ EXPENSE_BRIEF: list[str] = [
 ]
 
 EXPENSE_DETAILS: list[str] = [
+    "Маркетинг",
+    "Маркетинг Возврат",
     "Зарплата",
     "Премия",
     "Аренда",

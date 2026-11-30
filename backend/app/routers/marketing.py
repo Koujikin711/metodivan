@@ -202,15 +202,19 @@ async def _get_settings(db: AsyncSession, company_id: int) -> MarketingMetaSetti
     ).scalars().first()
 
 
-async def _medicina_pipeline_id(db: AsyncSession, company_id: int) -> int | None:
-    row = (
-        await db.execute(
-            select(Pipeline.id)
-            .where(Pipeline.company_id == company_id, Pipeline.name == "Медицина")
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    return int(row) if row is not None else None
+async def _marketing_pipeline_id(db: AsyncSession, company_id: int) -> int | None:
+    """Воронка CRM-DN: «Маркетинг» (legacy «Медицина» — на случай до startup-rename)."""
+    for name in ("Маркетинг", "Медицина"):
+        row = (
+            await db.execute(
+                select(Pipeline.id)
+                .where(Pipeline.company_id == company_id, Pipeline.name == name)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if row is not None:
+            return int(row)
+    return None
 
 
 async def _manager_conversion(
@@ -220,7 +224,7 @@ async def _manager_conversion(
     start: datetime,
     end: datetime,
 ) -> tuple[list[MarketingManagerConversionRow], MarketingManagerConversionRow]:
-    pipeline_id = await _medicina_pipeline_id(db, company_id)
+    pipeline_id = await _marketing_pipeline_id(db, company_id)
 
     q = (
         select(

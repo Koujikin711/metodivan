@@ -2267,7 +2267,7 @@ async def create_manual_sale(
             via_person=manager_name,
             product_service=item.name,
             article="Поступления",
-            detail_category="Медицина",
+            detail_category="Маркетинг",
             brief_category="Выручка",
         )
     await db.commit()
@@ -2387,7 +2387,7 @@ async def patch_manual_sale_payment(
         via_person=manager_name,
         product_service=plan_item.name if plan_item else None,
         article="Поступления",
-        detail_category="Медицина",
+        detail_category="Маркетинг",
         brief_category="Выручка",
     )
     await db.commit()
@@ -2580,7 +2580,7 @@ async def adjust_manual_sale_paid(
             via_person=manager_name,
             product_service=item.name if item else None,
             article="Поступления",
-            detail_category="Медицина",
+            detail_category="Маркетинг",
             brief_category="Выручка",
         )
     elif delta < 0:
@@ -2600,7 +2600,7 @@ async def adjust_manual_sale_paid(
             via_person=manager_name,
             product_service=item.name if item else "Курс",
             article="Поступления",
-            detail_category="Медицина",
+            detail_category="Маркетинг",
             brief_category="Выручка",
         )
 
@@ -2693,7 +2693,7 @@ async def confirm_manual_sale_payment(
                 via_person=manager_name,
                 product_service=plan_item.name if plan_item else None,
                 article="Поступления",
-                detail_category="Медицина",
+                detail_category="Маркетинг",
                 brief_category="Выручка",
             )
         if plan_item is not None:

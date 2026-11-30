@@ -2654,7 +2654,7 @@ async def create_appointment(
                 via_person=manager_name,
                 product_service=service,
                 article="Поступления",
-                detail_category="Медицина",
+                detail_category="Маркетинг",
                 brief_category="Выручка",
             )
         await write_audit_event(
@@ -3302,7 +3302,7 @@ async def patch_appointment_payment(
             via_person=manager_name,
             product_service=service,
             article="Поступления",
-            detail_category="Медицина",
+            detail_category="Маркетинг",
             brief_category="Выручка",
         )
     await db.flush()
@@ -3409,7 +3409,7 @@ async def refund_appointment(
             via_person=via[:128],
             product_service="Возвраты",
             article="Поступления",
-            detail_category="Медицина Возврат",
+            detail_category="Маркетинг Возврат",
             brief_category="Выручка",
             source="booking_refund",
             external_key=refund_key,

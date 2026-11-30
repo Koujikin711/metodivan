@@ -56,7 +56,7 @@ def test_sheet_row_follows_clinic_osv_form():
             "via_person": "Малика Н",
             "product_service": "15-Руза Курс",
             "article": "Поступления",
-            "detail_category": "Медицина",
+            "detail_category": "Маркетинг",
             "brief_category": "Выручка",
         },
         "crm:booking_pay:1:0:6000",
@@ -74,7 +74,7 @@ def test_sheet_row_follows_clinic_osv_form():
     assert row[9] == "Малика Н"
     assert row[10] == "15-Руза Курс"
     assert row[11] == "Поступления"
-    assert row[12] == "Медицина"
+    assert row[12] == "Маркетинг"
     assert row[13] == "Выручка"
     assert row[-1] == "crm:booking_pay:1:0:6000"
 
@@ -143,7 +143,7 @@ def test_contract_price_lands_in_dogovor_column():
             "bank": "ДС",
             "product_service": "Массаж",
             "article": "Поступления",
-            "detail_category": "Медицина",
+            "detail_category": "Маркетинг",
             "brief_category": "Выручка",
         },
         "crm:booking_pay:1:0:5000",
@@ -155,7 +155,7 @@ def test_contract_price_lands_in_dogovor_column():
     assert row[4] == ""
     assert row[6] == "Массаж"
     assert row[7] == "Поступления"
-    assert row[8] == "Медицина"
+    assert row[8] == "Маркетинг"
     assert row[9] == "Выручка"
 
 

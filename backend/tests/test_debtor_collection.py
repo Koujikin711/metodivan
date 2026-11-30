@@ -117,7 +117,7 @@ def test_note_does_not_change_debt_and_sorts_the_missed_promise(tmp_path: Path):
             )
             session.add_all([owner, manager])
             await session.flush()
-            pipe = Pipeline(name="Медицина", type="sales", company_id=company.id)
+            pipe = Pipeline(name="Маркетинг", type="sales", company_id=company.id)
             session.add(pipe)
             await session.flush()
             item = SalesKpiPlanItem(

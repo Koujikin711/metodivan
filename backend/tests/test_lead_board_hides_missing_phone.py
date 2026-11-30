@@ -20,7 +20,7 @@ def test_lead_board_hides_contacts_without_phone(tmp_path: Path):
             company = Company(name="Clinic", is_active=True)
             session.add(company)
             await session.flush()
-            pipe = Pipeline(name="Медицина", company_id=company.id)
+            pipe = Pipeline(name="Маркетинг", company_id=company.id)
             session.add(pipe)
             await session.flush()
             stage = PipelineStage(name="Новый", company_id=company.id, pipeline_id=pipe.id)

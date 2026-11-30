@@ -755,6 +755,14 @@ async def _run_startup_db_and_seed() -> None:
         await ensure_crm_dn_pipeline_marketing_name()
     except Exception:
         logger.exception("ensure_crm_dn_pipeline_marketing_name failed; continuing startup")
+    try:
+        from app.services.ensure_crm_dn_osv_detail_marketing import (
+            ensure_crm_dn_osv_detail_marketing,
+        )
+
+        await ensure_crm_dn_osv_detail_marketing()
+    except Exception:
+        logger.exception("ensure_crm_dn_osv_detail_marketing failed; continuing startup")
 
 
 @asynccontextmanager

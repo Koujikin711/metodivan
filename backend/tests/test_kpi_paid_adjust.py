@@ -142,7 +142,7 @@ def test_owner_subtract_writes_audit_and_keeps_the_manager(tmp_path: Path):
             )
             session.add_all([owner, manager])
             await session.flush()
-            pipe = Pipeline(name="Медицина", type="sales", company_id=company.id)
+            pipe = Pipeline(name="Маркетинг", type="sales", company_id=company.id)
             session.add(pipe)
             await session.flush()
             item = SalesKpiPlanItem(

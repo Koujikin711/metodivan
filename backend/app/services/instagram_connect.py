@@ -98,13 +98,18 @@ async def subscribe_page_messaging(page_id: str, page_token: str) -> bool:
 async def resolve_medicina_intake(
     db: AsyncSession, company_id: int
 ) -> tuple[int, int]:
-    pipe = (
-        await db.execute(
-            select(Pipeline)
-            .where(Pipeline.company_id == company_id, Pipeline.name == "Медицина")
-            .limit(1)
-        )
-    ).scalars().first()
+    """Intake Instagram → воронка «Маркетинг» (legacy имя «Медицина»)."""
+    pipe = None
+    for name in ("Маркетинг", "Медицина"):
+        pipe = (
+            await db.execute(
+                select(Pipeline)
+                .where(Pipeline.company_id == company_id, Pipeline.name == name)
+                .limit(1)
+            )
+        ).scalars().first()
+        if pipe is not None:
+            break
     if pipe is None:
         pipe = (
             await db.execute(select(Pipeline).where(Pipeline.company_id == company_id).order_by(Pipeline.id).limit(1))

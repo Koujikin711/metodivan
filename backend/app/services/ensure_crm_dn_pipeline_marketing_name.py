@@ -23,6 +23,7 @@ _LEGACY_NAMES = {
     "основной",
     "main",
     "default",
+    "медицина",
 }
 
 TARGET = "Маркетинг"

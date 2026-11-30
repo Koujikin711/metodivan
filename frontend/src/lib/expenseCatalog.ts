@@ -13,6 +13,8 @@ export const EXPENSE_CATALOG = {
   ],
   brief_categories: ["Расход", "Зарплата", "Возврат", "Аванс"],
   detail_categories: [
+    "Маркетинг",
+    "Маркетинг Возврат",
     "Зарплата",
     "Премия",
     "Аренда",

@@ -38,7 +38,7 @@ def test_rename_changes_only_the_open_month(tmp_path: Path):
             company = Company(name="Clinic", is_active=True, crm_mode="clinic")
             session.add(company)
             await session.flush()
-            pipe = Pipeline(name="Медицина", type="sales", company_id=company.id)
+            pipe = Pipeline(name="Маркетинг", type="sales", company_id=company.id)
             session.add(pipe)
             await session.flush()
             osteo = BookingDirection(name="Остеопат", company_id=company.id, pipeline_id=pipe.id)
