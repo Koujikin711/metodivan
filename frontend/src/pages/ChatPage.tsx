@@ -24,6 +24,13 @@ import {
 import { afterWonHref, afterWonNavState, stashAfterWonSale } from "@/lib/afterWonNavigate";
 import { isRefusalStageName } from "@/lib/leadStageChips";
 import { openLeadCard } from "@/lib/leadReturn";
+import {
+  chatBucketCountsTotal,
+  currentYearMonth,
+  formatChatMonthLabel,
+  pickDefaultChatMonth,
+  shiftYearMonth,
+} from "@/lib/chatMonth";
 import { formatMoney, formatCompactCount } from "@/lib/money";
 import type {
   ChatMessage,
@@ -50,38 +57,6 @@ function threadPhoneForDisplay(t: ChatThread): string {
     return digits.startsWith("992") ? `+${digits}` : `+992${digits}`;
   }
   return local || "—";
-}
-
-const MONTH_LABELS_RU = [
-  "январь",
-  "февраль",
-  "март",
-  "апрель",
-  "май",
-  "июнь",
-  "июль",
-  "август",
-  "сентябрь",
-  "октябрь",
-  "ноябрь",
-  "декабрь",
-] as const;
-
-function currentYearMonth(): string {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function shiftYearMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatChatMonthLabel(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  if (!y || !m || m < 1 || m > 12) return ym || "месяц";
-  return `${MONTH_LABELS_RU[m - 1]} ${y}`;
 }
 
 /** Не показываем техническое имя интеграции в списке диалогов. */
@@ -732,8 +707,11 @@ export function ChatPage() {
   const [salesStageKey, setSalesStageKey] = useState<SalesStageKey | null>(null);
   /** null = весь месяц, как в WhatsApp: последнее сообщение сверху. */
   const [replyQueue, setReplyQueue] = useState<ChatThreadBucket | null>(null);
-  /** Месяц последнего сообщения — по умолчанию текущий. */
-  const [chatMonth, setChatMonth] = useState(currentYearMonth);
+  /** Месяц последнего сообщения — календарь клиники; пустой текущий → прошлый с данными. */
+  const clinicMonthDefault = useMemo(() => currentYearMonth(), []);
+  const [chatMonth, setChatMonth] = useState(clinicMonthDefault);
+  const userPickedMonthRef = useRef(false);
+  const [monthDefaultReady, setMonthDefaultReady] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [waitingModalLeadId, setWaitingModalLeadId] = useState<number | null>(null);
   const [refusalModal, setRefusalModal] = useState<{
@@ -766,6 +744,62 @@ export function ChatPage() {
     refetchInterval: tabVisible ? 20000 : false,
     refetchOnWindowFocus: false,
   });
+
+  const prevMonthCandidate = shiftYearMonth(clinicMonthDefault, -1);
+  const prevMonthProbeQuery = useQuery({
+    queryKey: ["chat-thread-bucket-counts", "", prevMonthCandidate, "default-month-probe"],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      p.set("year_month", prevMonthCandidate);
+      return apiFetch<ChatThreadBucketCounts>(`/api/chat/threads/bucket-counts?${p.toString()}`);
+    },
+    enabled:
+      showManagerChatBuckets &&
+      !monthDefaultReady &&
+      !userPickedMonthRef.current &&
+      chatMonth === clinicMonthDefault &&
+      !threadSearchDebounced,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    if (!showManagerChatBuckets) {
+      if (!monthDefaultReady) setMonthDefaultReady(true);
+      return;
+    }
+    if (monthDefaultReady || userPickedMonthRef.current) return;
+    if (threadSearchDebounced) return;
+    if (chatMonth !== clinicMonthDefault) {
+      setMonthDefaultReady(true);
+      return;
+    }
+    if (!bucketCountsQuery.isSuccess || !prevMonthProbeQuery.isSuccess) return;
+    const picked = pickDefaultChatMonth({
+      currentYm: clinicMonthDefault,
+      currentTotal: chatBucketCountsTotal(bucketCountsQuery.data),
+      previousTotal: chatBucketCountsTotal(prevMonthProbeQuery.data),
+    });
+    if (picked !== chatMonth) setChatMonth(picked);
+    setMonthDefaultReady(true);
+  }, [
+    showManagerChatBuckets,
+    monthDefaultReady,
+    threadSearchDebounced,
+    chatMonth,
+    clinicMonthDefault,
+    bucketCountsQuery.isSuccess,
+    bucketCountsQuery.data,
+    prevMonthProbeQuery.isSuccess,
+    prevMonthProbeQuery.data,
+    prevMonthCandidate,
+  ]);
+
+  const shiftChatMonth = (delta: number) => {
+    userPickedMonthRef.current = true;
+    setMonthDefaultReady(true);
+    setChatMonth((m) => shiftYearMonth(m, delta));
+  };
 
   const threadsQuery = useInfiniteQuery({
     queryKey: [
@@ -1528,7 +1562,7 @@ export function ChatPage() {
                   type="button"
                   className="chat-month-nav__btn"
                   aria-label="Предыдущий месяц"
-                  onClick={() => setChatMonth((m) => shiftYearMonth(m, -1))}
+                  onClick={() => shiftChatMonth(-1)}
                 >
                   {"‹"}
                 </button>
@@ -1537,7 +1571,7 @@ export function ChatPage() {
                   type="button"
                   className="chat-month-nav__btn"
                   aria-label="Следующий месяц"
-                  onClick={() => setChatMonth((m) => shiftYearMonth(m, 1))}
+                  onClick={() => shiftChatMonth(1)}
                 >
                   {"›"}
                 </button>
@@ -1743,7 +1777,7 @@ export function ChatPage() {
               <p className="text-sm mo-muted">
                 {showManagerChatBuckets
                   ? salesChatMode
-                    ? `Нет диалогов${
+                    ? `Нет диалогов за ${formatChatMonthLabel(chatMonth)}${
                         salesStageKey
                           ? ` в «${stageTabs.find((t) => t.id === salesStageKey)?.label ?? salesStageKey}»`
                           : replyQueue === "awaiting_reply"
