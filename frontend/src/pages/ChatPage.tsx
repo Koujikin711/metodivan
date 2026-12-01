@@ -774,7 +774,11 @@ export function ChatPage() {
       setMonthDefaultReady(true);
       return;
     }
-    if (!bucketCountsQuery.isSuccess || !prevMonthProbeQuery.isSuccess) return;
+    if (!bucketCountsQuery.isSuccess) return;
+    if (!prevMonthProbeQuery.isSuccess) {
+      if (prevMonthProbeQuery.isError) setMonthDefaultReady(true);
+      return;
+    }
     const picked = pickDefaultChatMonth({
       currentYm: clinicMonthDefault,
       currentTotal: chatBucketCountsTotal(bucketCountsQuery.data),
@@ -791,6 +795,7 @@ export function ChatPage() {
     bucketCountsQuery.isSuccess,
     bucketCountsQuery.data,
     prevMonthProbeQuery.isSuccess,
+    prevMonthProbeQuery.isError,
     prevMonthProbeQuery.data,
     prevMonthCandidate,
   ]);
