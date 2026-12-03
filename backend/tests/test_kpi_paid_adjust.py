@@ -257,6 +257,7 @@ def test_owner_subtract_writes_audit_and_keeps_the_manager(tmp_path: Path):
                 assert len(osv_rows) == 1
                 assert Decimal(str(osv_rows[0].revenue)) == Decimal("-5000.00")
                 assert Decimal(str(osv_rows[0].expense)) == Decimal("0.00")
+                assert (osv_rows[0].detail_category or "") == "Курс"
 
         asyncio.run(_check())
     finally:

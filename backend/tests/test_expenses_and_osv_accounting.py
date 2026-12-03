@@ -176,6 +176,24 @@ def test_expenses_list_excludes_negative_and_migration_moves_legacy_rows(tmp_pat
         )
         assert bad.status_code == 422
 
+        missing_service = client.post(
+            "/api/finance/expenses",
+            json={"txn_date": "2026-12-03", "expense": "100", "brief_category": "Возврат", "detail_category": "Обучение"},
+        )
+        assert missing_service.status_code == 400
+        refund = client.post(
+            "/api/finance/expenses",
+            json={
+                "txn_date": "2026-12-03",
+                "expense": "100",
+                "brief_category": "Возврат",
+                "product_service": "Интенсив",
+                "detail_category": "Обучение",
+            },
+        )
+        assert refund.status_code == 201, refund.text
+        assert refund.json()["detail_category"] == "Интенсив"
+
         async def _verify_reports() -> None:
             async with session_maker() as session:
                 # Positive kpi_payment_adjust row was untouched

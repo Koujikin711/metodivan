@@ -785,7 +785,7 @@ async def create_expense(
         via_person=(body.via_person or "").strip() or None,
         product_service=(body.product_service or "").strip() or None,
         article=(body.article or "").strip() or None,
-        detail_category=(body.detail_category or "").strip() or None,
+        detail_category=_detail_for_expense(body.brief_category, body.product_service, body.detail_category),
         brief_category=(body.brief_category or "Расход").strip() or "Расход",
         source="manual",
         external_key=None,
@@ -833,6 +833,19 @@ def _clean(value: str | None) -> str | None:
     return cleaned or None
 
 
+def _detail_for_expense(brief: str | None, product: str | None, detail: str | None) -> str | None:
+    """У возврата в «Подробно» пишется название услуги, а не статья справочника."""
+    if (brief or "").strip().casefold() == "возврат":
+        service = (product or "").strip()
+        if not service:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="При возврате укажите название услуги в «Товар / услуга»",
+            )
+        return service[:128]
+    return _clean(detail)
+
+
 @router.patch("/expenses/{expense_id}", response_model=FinanceOsvRowRead)
 async def update_expense(
     expense_id: int,
@@ -867,8 +880,8 @@ async def update_expense(
     row.via_person = _clean(body.via_person)
     row.product_service = _clean(body.product_service)
     row.article = _clean(body.article)
-    row.detail_category = _clean(body.detail_category)
     row.brief_category = _clean(body.brief_category) or "Расход"
+    row.detail_category = _detail_for_expense(row.brief_category, row.product_service, body.detail_category)
     row.employee_user_id = body.employee_user_id
     if body.counts:
         if abs(amount) > OWNER_EXPENSE_CONFIRM_FROM:

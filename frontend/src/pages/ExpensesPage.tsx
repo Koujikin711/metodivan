@@ -584,7 +584,19 @@ function ExpenseEditForm({
         </label>
         <label className="text-[11px] text-[var(--mo-text-muted)]">
           Подробно
-          <input className="mo-input mt-1" value={draft.detail_category} onChange={(e) => set({ detail_category: e.target.value })} />
+          <input
+            className="mo-input mt-1"
+            value={
+              draft.brief_category.trim().toLowerCase() === "возврат"
+                ? draft.product_service
+                : draft.detail_category
+            }
+            readOnly={draft.brief_category.trim().toLowerCase() === "возврат"}
+            onChange={(e) => set({ detail_category: e.target.value })}
+          />
+          {draft.brief_category.trim().toLowerCase() === "возврат" ? (
+            <span className="mt-0.5 block text-[10px] mo-muted">Название услуги</span>
+          ) : null}
         </label>
         <label className="text-[11px] text-[var(--mo-text-muted)]">
           Кратко
@@ -855,6 +867,12 @@ export function ExpensesPage() {
       if (!Number.isFinite(amount) || amount <= 0) {
         throw new Error("Укажите сумму расхода больше 0");
       }
+      const briefValue = resolveCatalogValue(brief) || "Расход";
+      const serviceName = resolveCatalogValue(product);
+      const refund = briefValue.trim().toLowerCase() === "возврат";
+      if (refund && !serviceName) {
+        throw new Error("При возврате укажите название услуги");
+      }
       return apiFetch<ExpenseRow>("/api/finance/expenses", {
         method: "POST",
         timeoutMs: 30_000,
@@ -863,9 +881,9 @@ export function ExpensesPage() {
           expense: amount,
           bank: resolveCatalogValue(bank),
           article: resolveCatalogValue(article),
-          brief_category: resolveCatalogValue(brief) || "Расход",
-          detail_category: resolveCatalogValue(detail),
-          product_service: resolveCatalogValue(product),
+          brief_category: briefValue,
+          detail_category: refund ? serviceName : resolveCatalogValue(detail),
+          product_service: serviceName,
           basis: basis || null,
           counterparty: counterparty || null,
           employee_user_id: fot && employeeId ? Number(employeeId) : null,
@@ -911,6 +929,11 @@ export function ExpensesPage() {
       if (!body.draft.txn_date) {
         throw new Error("Укажите дату");
       }
+      const refund = (body.draft.brief_category || "").trim().toLowerCase() === "возврат";
+      const serviceName = (body.draft.product_service || "").trim();
+      if (refund && !serviceName) {
+        throw new Error("При возврате укажите название услуги");
+      }
       return apiFetch<ExpenseRow>(`/api/finance/expenses/${body.id}`, {
         method: "PATCH",
         timeoutMs: 30_000,
@@ -924,7 +947,7 @@ export function ExpensesPage() {
           via_person: body.draft.via_person || null,
           product_service: body.draft.product_service || null,
           article: body.draft.article || null,
-          detail_category: body.draft.detail_category || null,
+          detail_category: refund ? serviceName : body.draft.detail_category || null,
           brief_category: body.draft.brief_category || "Расход",
           employee_user_id: body.draft.employee_user_id ? Number(body.draft.employee_user_id) : null,
           counts: body.draft.counts,
@@ -1151,7 +1174,21 @@ export function ExpensesPage() {
             {selectOrCustom(bank, [...catalog.banks], setBank, "Банк")}
             {selectOrCustom(article, [...catalog.articles], setArticle, "Статья")}
             {selectOrCustom(brief, [...catalog.brief_categories], setBrief, "Кратко")}
-            {selectOrCustom(detail, [...catalog.detail_categories], setDetail, "Подробно")}
+            {brief.trim().toLowerCase() === "возврат" ? (
+              <label className="expenses-field">
+                <span className="expenses-field__label">Подробно</span>
+                <input
+                  className="mo-input expenses-field__control"
+                  value={product && product !== "__custom__" ? product : ""}
+                  readOnly
+                  placeholder="Название услуги"
+                  aria-label="Подробно"
+                />
+                <span className="expenses-field__hint">Название услуги из поля «Товар / услуга»</span>
+              </label>
+            ) : (
+              selectOrCustom(detail, [...catalog.detail_categories], setDetail, "Подробно")
+            )}
             {selectOrCustom(product, [...catalog.products], setProduct, "Товар / услуга")}
             <p className="col-span-full text-[11px] text-[var(--mo-text-muted)]">
               Стандартный список CRM-DN. Нет нужной позиции — выберите «Другое…» и введите своё значение в поле

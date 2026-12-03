@@ -3395,6 +3395,11 @@ async def refund_appointment(
     phone = (appt.patient_phone or "").strip() or None
     basis = f"Возврат {patient}"
     refund_key = f"booking_refund:{appointment_id}:{uuid.uuid4().hex[:12]}"
+    direction = await db.get(BookingDirection, appt.direction_id) if appt.direction_id else None
+    service = (getattr(appt, "service_title", None) or "").strip()
+    if not service and direction is not None:
+        service = (direction.name or "").strip()
+    service = (service or "Онлайн-запись")[:128]
 
     db.add(
         FinanceOsvRow(
@@ -3409,7 +3414,7 @@ async def refund_appointment(
             via_person=via[:128],
             product_service="Возвраты",
             article="Поступления",
-            detail_category="Маркетинг Возврат",
+            detail_category=service,
             brief_category="Выручка",
             source="booking_refund",
             external_key=refund_key,
@@ -3423,7 +3428,6 @@ async def refund_appointment(
 
         logging.getLogger(__name__).warning("osv refund push failed: %s", exc)
 
-    direction = await db.get(BookingDirection, appt.direction_id)
     specialist = await db.get(BookingSpecialist, appt.specialist_id)
     await write_audit_event(
         db,

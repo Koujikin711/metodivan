@@ -2600,7 +2600,7 @@ async def adjust_manual_sale_paid(
             via_person=manager_name,
             product_service=item.name if item else "Курс",
             article="Поступления",
-            detail_category="Маркетинг",
+            detail_category=((item.name if item else "") or "Курс")[:128],
             brief_category="Выручка",
         )
 
