@@ -522,18 +522,18 @@ async def _booking_refund_totals_by_appointment(
         return {}
     rows = (
         await db.execute(
-            select(FinanceOsvRow.expense, FinanceOsvRow.external_key).where(
+            select(FinanceOsvRow.revenue, FinanceOsvRow.expense, FinanceOsvRow.external_key).where(
                 FinanceOsvRow.company_id == company_id,
                 FinanceOsvRow.source == "booking_refund",
             )
         )
     ).all()
     out: dict[int, Decimal] = {}
-    for exp, ext in rows:
+    for rev, exp, ext in rows:
         aid = _parse_booking_refund_appointment_id(ext)
         if aid is None or aid not in ids:
             continue
-        amt = abs(Decimal(str(exp or 0)))
+        amt = abs(Decimal(str(rev or 0))) or abs(Decimal(str(exp or 0)))
         if amt <= 0:
             continue
         out[aid] = out.get(aid, Decimal("0")) + amt
@@ -2590,8 +2590,8 @@ async def adjust_manual_sale_paid(
             external_key=f"crm:kpi_pay:adjust:{sale.id}:{uuid4().hex[:12]}",
             source="kpi_payment_adjust",
             txn_date=datetime.now(ZoneInfo(settings.booking_timezone)).date(),
-            revenue=Decimal("0"),
-            expense=delta,
+            revenue=delta,
+            expense=Decimal("0"),
             partner_amount=price if price > 0 else None,
             bank=bank_label(None),
             basis=owner_name,
@@ -4465,7 +4465,7 @@ async def company_report(
     ym_day_to = date(ym.year, ym.month, calendar.monthrange(ym.year, ym.month)[1])
     refund_osv_rows = (
         await db.execute(
-            select(FinanceOsvRow.expense, FinanceOsvRow.external_key).where(
+            select(FinanceOsvRow.revenue, FinanceOsvRow.expense, FinanceOsvRow.external_key).where(
                 FinanceOsvRow.company_id == company_id,
                 FinanceOsvRow.source == "booking_refund",
                 FinanceOsvRow.txn_date >= ym_day_from,
@@ -4475,8 +4475,8 @@ async def company_report(
     ).all()
     refund_appt_ids: list[int] = []
     refund_by_key: list[tuple[Decimal, int | None]] = []
-    for exp, ext in refund_osv_rows:
-        amt = abs(Decimal(str(exp or 0)))
+    for rev, exp, ext in refund_osv_rows:
+        amt = abs(Decimal(str(rev or 0))) or abs(Decimal(str(exp or 0)))
         if amt <= 0:
             continue
         appt_id: int | None = None

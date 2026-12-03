@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models import (
     Base,
     Company,
+    FinanceOsvRow,
     Pipeline,
     SalesKpiManualSale,
     SalesKpiManualSalePayment,
@@ -245,6 +246,17 @@ def test_owner_subtract_writes_audit_and_keeps_the_manager(tmp_path: Path):
                 assert "10500" in (audit[0].details or "")
                 assert "5500" in (audit[0].details or "")
                 assert "ошибочно" in (audit[0].details or "")
+                osv_rows = (
+                    await session.execute(
+                        select(FinanceOsvRow).where(
+                            FinanceOsvRow.company_id == ids["company"],
+                            FinanceOsvRow.source == "kpi_payment_adjust",
+                        )
+                    )
+                ).scalars().all()
+                assert len(osv_rows) == 1
+                assert Decimal(str(osv_rows[0].revenue)) == Decimal("-5000.00")
+                assert Decimal(str(osv_rows[0].expense)) == Decimal("0.00")
 
         asyncio.run(_check())
     finally:

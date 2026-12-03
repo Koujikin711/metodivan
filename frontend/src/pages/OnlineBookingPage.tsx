@@ -112,7 +112,7 @@ function askRefundAmount(paid: number, patientName: string): number | null {
   }
   if (
     !window.confirm(
-      `Вернуть ${formatMoney(amount)} из ${formatMoney(paid)}?\nВ «Расходы» появится −${formatMoney(amount)} (Поступления).`,
+      `Вернуть ${formatMoney(amount)} из ${formatMoney(paid)}?\nВ ОСВ запишется −${formatMoney(amount)} к выручке (Поступления).`,
     )
   ) {
     return null;
@@ -891,7 +891,7 @@ export function OnlineBookingPage() {
         body: JSON.stringify({ amount }),
       }),
     onSuccess: (_row, vars) => {
-      toast.success(`Возврат −${formatMoney(vars.amount)} записан в «Расходы» (Поступления)`);
+      toast.success(`Возврат −${formatMoney(vars.amount)} записан в ОСВ (минус к выручке)`);
       void queryClient.invalidateQueries({ queryKey: ["booking-appointments-grid"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-journal"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-patient-history"] });
@@ -2625,7 +2625,7 @@ export function OnlineBookingPage() {
                               type="button"
                               className="btn-secondary px-1.5 py-0.5 text-[10px] leading-tight"
                               disabled={refundAppointmentMutation.isPending}
-                              title="Возврат → Расходы (−сумма, Поступления)"
+                              title="Возврат → ОСВ (−выручка, Поступления)"
                               onClick={() => {
                                 const paid = Number(a.paid_amount) || 0;
                                 const amount = askRefundAmount(paid, a.patient_name);

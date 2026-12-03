@@ -201,8 +201,14 @@ async def build_opiu_report(db: AsyncSession, *, company_id: int, year: int) -> 
         if cls.opiu_line == "revenue_clinic" or cls.opiu_line == "revenue_other":
             rev = Decimal(row.revenue or 0)
             exp = Decimal(row.expense or 0)
-            # Возврат в журнале расходов: revenue=0, expense=-N → минус к выручке
-            bucket[cls.opiu_line][mi] += rev + (exp if exp < 0 else Decimal("0"))
+            if rev != 0:
+                bucket[cls.opiu_line][mi] += rev
+            elif exp < 0:
+                # Legacy возврат/корректировка в колонке expense=-N → минус к выручке
+                bucket[cls.opiu_line][mi] += exp
+            elif cls.cash_sign < 0 and exp > 0:
+                # Ручной возврат в журнале расходов (brief_category=Возврат, expense=+N)
+                bucket[cls.opiu_line][mi] -= exp
         elif cls.opiu_line == "taxes":
             bucket["taxes"][mi] += Decimal(row.expense or 0)
         else:

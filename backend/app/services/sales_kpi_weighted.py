@@ -670,18 +670,23 @@ async def _booking_refunds_by_appointment(
 
     rows = (
         await db.execute(
-            select(FinanceOsvRow.external_key, FinanceOsvRow.txn_date, FinanceOsvRow.expense).where(
+            select(
+                FinanceOsvRow.external_key,
+                FinanceOsvRow.txn_date,
+                FinanceOsvRow.revenue,
+                FinanceOsvRow.expense,
+            ).where(
                 FinanceOsvRow.company_id == company_id,
                 FinanceOsvRow.source == "booking_refund",
             ),
         )
     ).all()
     out: dict[int, list[tuple[date, Decimal]]] = {}
-    for external_key, txn_date, expense in rows:
+    for external_key, txn_date, revenue, expense in rows:
         appt_id = _parse_booking_refund_appointment_id(external_key)
         if appt_id is None or txn_date is None:
             continue
-        amount = abs(Decimal(str(expense or 0))).quantize(Decimal("0.01"))
+        amount = (abs(Decimal(str(revenue or 0))) or abs(Decimal(str(expense or 0)))).quantize(Decimal("0.01"))
         if amount <= 0:
             continue
         out.setdefault(appt_id, []).append((txn_date, amount))

@@ -282,7 +282,7 @@ async def list_expenses(
             select(FinanceOsvRow)
             .where(
                 FinanceOsvRow.company_id == company_id,
-                FinanceOsvRow.expense != 0,
+                FinanceOsvRow.expense > 0,
                 FinanceOsvRow.txn_date >= day_from,
                 FinanceOsvRow.txn_date <= day_to,
             )
@@ -846,7 +846,7 @@ async def update_expense(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Правит владелец")
     await assert_finance_access(db, current_user)
     row = await db.get(FinanceOsvRow, expense_id)
-    if row is None or row.company_id != company_id or Decimal(str(row.expense or 0)) == 0:
+    if row is None or row.company_id != company_id or Decimal(str(row.expense or 0)) <= 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Расход не найден")
     if body.employee_user_id is not None:
         person = await db.get(User, body.employee_user_id)
@@ -856,8 +856,8 @@ async def update_expense(
         amount = Decimal(str(body.expense))
     except (InvalidOperation, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректная сумма") from exc
-    if amount == 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Сумма не может быть 0")
+    if amount <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Сумма расхода должна быть больше 0")
     row.txn_date = body.txn_date
     row.expense = amount
     row.bank = _clean(body.bank)

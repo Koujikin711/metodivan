@@ -3400,8 +3400,8 @@ async def refund_appointment(
         FinanceOsvRow(
             company_id=company_id,
             txn_date=txn_date,
-            revenue=Decimal("0"),
-            expense=(-refund_amt).quantize(Decimal("0.01")),
+            revenue=(-refund_amt).quantize(Decimal("0.01")),
+            expense=Decimal("0"),
             bank=_refund_bank_from_payment_method(getattr(appt, "payment_method", None)),
             basis=basis[:255],
             counterparty=patient[:255],

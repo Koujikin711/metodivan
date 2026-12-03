@@ -325,8 +325,8 @@ async def _booking_refunds_by_appointment(
         aid = _parse_booking_refund_appointment_id(row.external_key)
         if aid is None:
             continue
-        # expense хранит −сумму; берём abs
-        amt = abs(Decimal(str(row.expense or 0)))
+        # Возврат хранится в revenue (или legacy в expense) со знаком минус; берём abs
+        amt = abs(Decimal(str(row.revenue or 0))) or abs(Decimal(str(row.expense or 0)))
         if amt <= 0:
             continue
         at = datetime.combine(row.txn_date, datetime.min.time(), tzinfo=UTC)

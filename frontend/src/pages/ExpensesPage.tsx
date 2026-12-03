@@ -397,6 +397,14 @@ function expenseCounts(row: ExpenseRow): boolean {
   return row.expense_confirm !== "pending" && row.expense_confirm !== "rejected";
 }
 
+function isRefundExpense(row: ExpenseRow): boolean {
+  return (row.brief_category || "").trim().toLowerCase() === "возврат";
+}
+
+function expenseCountsAsSpend(row: ExpenseRow): boolean {
+  return expenseCounts(row) && Number(row.expense || 0) > 0 && !isRefundExpense(row);
+}
+
 type ExpenseDraft = {
   txn_date: string;
   expense: string;
@@ -829,15 +837,23 @@ export function ExpensesPage() {
     });
   }, [rows, search]);
   const total = useMemo(
-    () => filtered.reduce((s, r) => s + (expenseCounts(r) ? Number(r.expense || 0) : 0), 0),
+    () => filtered.reduce((s, r) => s + (expenseCountsAsSpend(r) ? Number(r.expense || 0) : 0), 0),
+    [filtered],
+  );
+  const refundTotal = useMemo(
+    () =>
+      filtered.reduce(
+        (s, r) => s + (expenseCounts(r) && Number(r.expense || 0) > 0 && isRefundExpense(r) ? Number(r.expense || 0) : 0),
+        0,
+      ),
     [filtered],
   );
 
   const createMutation = useMutation({
     mutationFn: () => {
       const amount = parseMoneyInput(expense);
-      if (!Number.isFinite(amount) || amount === 0) {
-        throw new Error("Укажите сумму расхода (не 0)");
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Укажите сумму расхода больше 0");
       }
       return apiFetch<ExpenseRow>("/api/finance/expenses", {
         method: "POST",
@@ -889,8 +905,8 @@ export function ExpensesPage() {
   const updateMutation = useMutation({
     mutationFn: (body: { id: number; draft: ExpenseDraft }) => {
       const amount = parseMoneyInput(body.draft.expense);
-      if (!Number.isFinite(amount) || amount === 0) {
-        throw new Error("Укажите сумму расхода (не 0)");
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Укажите сумму расхода больше 0");
       }
       if (!body.draft.txn_date) {
         throw new Error("Укажите дату");
@@ -1413,8 +1429,8 @@ export function ExpensesPage() {
               {listQuery.isLoading
                 ? "Итого: …"
                 : search.trim()
-                  ? `Найдено ${filtered.length} · ${money(total)} ${APP_CURRENCY}`
-                  : `Итого: ${money(total)} ${APP_CURRENCY}`}
+                  ? `Найдено ${filtered.length} · ${money(total)} ${APP_CURRENCY}${refundTotal > 0 ? ` · Возвраты: ${money(refundTotal)} ${APP_CURRENCY}` : ""}`
+                  : `Итого: ${money(total)} ${APP_CURRENCY}${refundTotal > 0 ? ` · Возвраты: ${money(refundTotal)} ${APP_CURRENCY}` : ""}`}
             </span>
           </div>
           {listQuery.isLoading ? (
@@ -1601,7 +1617,13 @@ export function ExpensesPage() {
                       <td>
                         {money(total)} {APP_CURRENCY}
                       </td>
-                      <td colSpan={10} />
+                      <td colSpan={10}>
+                        {refundTotal > 0 ? (
+                          <span className="text-xs mo-muted tabular-nums">
+                            Возвраты отдельно: {money(refundTotal)} {APP_CURRENCY}
+                          </span>
+                        ) : null}
+                      </td>
                     </tr>
                   </tfoot>
                 </table>
