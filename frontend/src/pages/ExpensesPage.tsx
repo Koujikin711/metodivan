@@ -1197,7 +1197,6 @@ export function ExpensesPage() {
                   className="mo-input expenses-field__control"
                   value={counterparty}
                   onChange={(e) => setCounterparty(e.target.value)}
-                  placeholder="Например: Шакармамадова Мадина"
                 />
               )}
               <span className="expenses-field__hint">
@@ -1222,7 +1221,6 @@ export function ExpensesPage() {
                 className="mo-input expenses-field__control"
                 value={viaPerson}
                 onChange={(e) => setViaPerson(e.target.value)}
-                placeholder="Например: Искандаров"
               />
               <span className="expenses-field__hint">Кто передал. Даже если это тот же человек — пишите отдельно</span>
             </label>
