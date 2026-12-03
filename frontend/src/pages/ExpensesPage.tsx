@@ -402,12 +402,14 @@ function isRefundExpense(row: ExpenseRow): boolean {
   return (row.brief_category || "").trim().toLowerCase() === "возврат";
 }
 
-function refundServiceName(row: ExpenseRow): string {
-  const detail = (row.detail_category || "").trim();
-  const product = (row.product_service || "").trim();
-  if (detail && detail !== "Возвраты") return detail;
-  if (product && product !== "Возвраты") return product;
-  return detail || product || "—";
+function journalAmount(row: ExpenseRow): number {
+  const expense = Number(row.expense || 0);
+  if (expense !== 0) return expense;
+  return Number(row.revenue || 0);
+}
+
+function isRevenueRefund(row: ExpenseRow): boolean {
+  return Number(row.revenue || 0) < 0 && Number(row.expense || 0) === 0;
 }
 
 function expenseCountsAsSpend(row: ExpenseRow): boolean {
@@ -673,14 +675,6 @@ export function ExpensesPage() {
       }),
     retry: 1,
   });
-  const refundsQuery = useQuery({
-    queryKey: ["finance-expense-refunds", year, month],
-    queryFn: () =>
-      apiFetch<ExpenseRow[]>(`/api/finance/expenses/refunds?year=${year}&month=${month}&limit=1000`, {
-        timeoutMs: 25_000,
-      }),
-    retry: 1,
-  });
 
   const pendingQuery = useQuery({
     queryKey: ["finance-expenses-pending"],
@@ -833,10 +827,14 @@ export function ExpensesPage() {
 
   const catalog = EXPENSE_CATALOG;
   const rows = listQuery.data ?? [];
-  const refundRows = refundsQuery.data ?? [];
   const revenueRefundTotal = useMemo(
-    () => refundRows.reduce((sum, row) => sum + Math.abs(Number(row.revenue || 0)), 0),
-    [refundRows],
+    () =>
+      rows.reduce((sum, row) => {
+        if (isRevenueRefund(row)) return sum + Math.abs(Number(row.revenue || 0));
+        if (isRefundExpense(row) && expenseCounts(row)) return sum + Number(row.expense || 0);
+        return sum;
+      }, 0),
+    [rows],
   );
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase().replace(/ё/g, "е");
@@ -847,7 +845,8 @@ export function ExpensesPage() {
         formatDateShort(r.txn_date),
         r.txn_date,
         String(r.expense ?? ""),
-        money(r.expense),
+        String(r.revenue ?? ""),
+        money(journalAmount(r)),
         r.bank,
         r.basis,
         r.counterparty,
@@ -1535,13 +1534,13 @@ export function ExpensesPage() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="expenses-month__card-sum tabular-nums">{money(r.expense)}</div>
+                        <div className="expenses-month__card-sum tabular-nums">{money(journalAmount(r))}</div>
                         <ExpenseConfirm
                           row={r}
                           isOwner={isOwner}
                           pending={confirmMutation.isPending}
                           onDecide={(confirmed) => confirmMutation.mutate({ id: r.id, confirmed })}
-                          onEdit={() => openEdit(r)}
+                          onEdit={isRevenueRefund(r) ? undefined : () => openEdit(r)}
                         />
                       </div>
                     </div>
@@ -1628,7 +1627,7 @@ export function ExpensesPage() {
                         className={focusId === r.id ? "bg-amber-500/10" : undefined}
                       >
                         <td className="tabular-nums whitespace-nowrap">{formatDateShort(r.txn_date)}</td>
-                        <td className="tabular-nums whitespace-nowrap font-semibold">{money(r.expense)}</td>
+                        <td className="tabular-nums whitespace-nowrap font-semibold">{money(journalAmount(r))}</td>
                         <td>{r.bank || "—"}</td>
                         <td>{r.basis || "—"}</td>
                         <td>{r.counterparty || "—"}</td>
@@ -1644,7 +1643,7 @@ export function ExpensesPage() {
                             isOwner={isOwner}
                             pending={confirmMutation.isPending}
                             onDecide={(confirmed) => confirmMutation.mutate({ id: r.id, confirmed })}
-                            onEdit={() => openEdit(r)}
+                            onEdit={isRevenueRefund(r) ? undefined : () => openEdit(r)}
                           />
                         </td>
                       </tr>
@@ -1689,68 +1688,6 @@ export function ExpensesPage() {
           )}
           {!listQuery.isLoading && !listQuery.isError && filtered.length === 0 ? (
             <p className="expenses-print-empty">За этот месяц записей нет.</p>
-          ) : null}
-          {refundRows.length > 0 ? (
-            <div className="mt-4">
-              <div className="expenses-month__head">
-                <h2 className="expenses-month__title">Возвраты</h2>
-                <span className="expenses-month__total tabular-nums">
-                  {money(-revenueRefundTotal)} {APP_CURRENCY}
-                </span>
-              </div>
-              <p className="mb-2 text-xs mo-muted">
-                Снятия оплаты и возвраты. В итог расходов не входят, уменьшают выручку.
-              </p>
-              <ul className="expenses-month__cards md:hidden">
-                {refundRows.map((r) => (
-                  <li key={r.id} className="expenses-month__card">
-                    <div className="expenses-month__card-top">
-                      <div className="min-w-0">
-                        <div className="expenses-month__card-title">{r.counterparty || "Без клиента"}</div>
-                        <div className="expenses-month__card-meta">
-                          <span>{formatDateShort(r.txn_date)}</span>
-                          <span>{refundServiceName(r)}</span>
-                        </div>
-                      </div>
-                      <div className="expenses-month__card-sum tabular-nums">{money(r.revenue)}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="expenses-month__table-wrap hidden md:block">
-                <table className="expenses-month__table">
-                  <thead>
-                    <tr>
-                      <th>Дата</th>
-                      <th>Сумма</th>
-                      <th>Клиент</th>
-                      <th>Услуга</th>
-                      <th>Телефон</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {refundRows.map((r) => (
-                      <tr key={r.id}>
-                        <td className="tabular-nums whitespace-nowrap">{formatDateShort(r.txn_date)}</td>
-                        <td className="tabular-nums whitespace-nowrap font-semibold">{money(r.revenue)}</td>
-                        <td>{r.counterparty || "—"}</td>
-                        <td>{refundServiceName(r)}</td>
-                        <td className="tabular-nums whitespace-nowrap">{r.phone || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td>Возвраты</td>
-                      <td>
-                        {money(-revenueRefundTotal)} {APP_CURRENCY}
-                      </td>
-                      <td colSpan={3} />
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
           ) : null}
           <ExpensesPrintSign />
         </section>

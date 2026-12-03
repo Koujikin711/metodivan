@@ -3110,6 +3110,32 @@ async def return_manual_sale(
     sale.returned_at = datetime.now(UTC)
     sale.updated_at = sale.returned_at
     item = await db.get(SalesKpiPlanItem, sale.plan_item_id)
+    paid_back = Decimal(str(sale.paid_amount or 0)).quantize(Decimal("0.01"))
+    if paid_back > 0:
+        from app.services.google_sheets_osv_push import bank_label, save_osv_movement
+
+        manager = await db.get(User, sale.manager_user_id)
+        owner_name = (current_user.full_name or current_user.email or "").strip() or None
+        manager_name = ((manager.full_name or "").strip() if manager else "") or None
+        service_name = ((item.name if item else "") or "Курс")[:128]
+        await save_osv_movement(
+            db,
+            company_id=company_id,
+            external_key=f"crm:kpi_return:{sale.id}",
+            source="kpi_return",
+            txn_date=datetime.now(ZoneInfo(settings.booking_timezone)).date(),
+            revenue=-paid_back,
+            expense=Decimal("0"),
+            bank=bank_label(None),
+            basis=owner_name,
+            counterparty=sale.client_name,
+            phone=sale.client_phone,
+            via_person=manager_name,
+            product_service=service_name,
+            article="Поступления",
+            detail_category=service_name,
+            brief_category="Выручка",
+        )
     from app.services.patient_ltv import mirror_manual_sale_purchase
 
     await mirror_manual_sale_purchase(db, sale=sale, item_name=item.name if item else "")

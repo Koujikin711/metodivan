@@ -101,8 +101,17 @@ async def load_osv_summary(
         )
     q = q.order_by(FinanceOsvRow.txn_date.asc(), FinanceOsvRow.id.asc()).limit(limit)
     rows = (await db.execute(q)).scalars().all()
-    rev = sum((Decimal(r.revenue or 0) for r in rows), Decimal("0"))
-    exp = sum((Decimal(r.expense or 0) for r in rows), Decimal("0"))
+    rev = Decimal("0")
+    exp = Decimal("0")
+    for row in rows:
+        row_rev = Decimal(row.revenue or 0)
+        row_exp = Decimal(row.expense or 0)
+        # Ручной «Возврат» лежит плюсом в расходах: для выручки это минус, в расходы не входит.
+        if row_rev == 0 and row_exp > 0 and (row.brief_category or "").strip().casefold() == "возврат":
+            row_rev = -row_exp
+            row_exp = Decimal("0")
+        rev += row_rev
+        exp += row_exp
     return FinanceOsvSummaryRead(
         revenue_total=rev,
         expense_total=exp,

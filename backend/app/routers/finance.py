@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings as app_settings
@@ -282,7 +282,7 @@ async def list_expenses(
             select(FinanceOsvRow)
             .where(
                 FinanceOsvRow.company_id == company_id,
-                FinanceOsvRow.expense > 0,
+                or_(FinanceOsvRow.expense > 0, FinanceOsvRow.revenue < 0),
                 FinanceOsvRow.txn_date >= day_from,
                 FinanceOsvRow.txn_date <= day_to,
             )

@@ -165,9 +165,14 @@ def test_expenses_list_excludes_negative_and_migration_moves_legacy_rows(tmp_pat
         resp = client.get("/api/finance/expenses", params={"year": 2026, "month": 12})
         assert resp.status_code == 200, resp.text
         listed = resp.json()
-        assert len(listed) == 4
-        assert all(Decimal(str(r["expense"])) > 0 for r in listed)
-        assert sum(Decimal(str(r["expense"])) for r in listed) == Decimal("6912.00")
+        assert len(listed) == 6
+        positive = [r for r in listed if Decimal(str(r["expense"])) > 0]
+        assert len(positive) == 4
+        assert sum(Decimal(str(r["expense"])) for r in positive) == Decimal("6912.00")
+        assert sorted(Decimal(str(r["revenue"])) for r in listed if Decimal(str(r["revenue"])) < 0) == [
+            Decimal("-300.00"),
+            Decimal("-100.00"),
+        ]
 
         refunds = client.get("/api/finance/expenses/refunds", params={"year": 2026, "month": 12})
         assert refunds.status_code == 200, refunds.text
@@ -217,10 +222,10 @@ def test_expenses_list_excludes_negative_and_migration_moves_legacy_rows(tmp_pat
                 assert Decimal(str(pos_adj.expense)) == Decimal("412.00")
                 assert Decimal(str(pos_adj.revenue)) == Decimal("0.00")
 
-                # OSV summary: revenue = 20000 - 100 - 300 = 19600, expense = 6912, balance = 12688
+                # Выручка: 20000 - 100 - 300 - 1000 (ручной Возврат). Расход без этого возврата: 5912.
                 osv = await load_osv_summary(session, company_id=ids["company"], year=2026, month=12)
-                assert osv.revenue_total == Decimal("19600.00")
-                assert osv.expense_total == Decimal("6912.00")
+                assert osv.revenue_total == Decimal("18600.00")
+                assert osv.expense_total == Decimal("5912.00")
                 assert osv.balance == Decimal("12688.00")
 
                 # DDS closing balance for Dec (idx 11): 20000 - 100 - 300 - 5000 - 500 - 412 - 1000 = 12688
