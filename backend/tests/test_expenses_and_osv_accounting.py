@@ -16,6 +16,7 @@ from app.core.deps import get_current_company_id, get_current_user
 from app.database import get_db
 from app.models import Base, Company, FinanceOsvRow, User, UserRole
 from app.routers import finance as finance_router
+from app.services import ensure_crm_dn_drop_unused_expenses as drop_unused
 from app.services import ensure_crm_dn_osv_negative_expenses_to_revenue as migrator
 from app.services.finance_report_build import build_dds_report, build_opiu_report, load_osv_summary
 from app.services.google_sheets_osv_push import sheet_row_values
@@ -206,6 +207,77 @@ def test_expenses_list_excludes_negative_and_migration_moves_legacy_rows(tmp_pat
                 assert by_key["fixed_marketing"] == Decimal("5000.00")
 
         asyncio.run(_verify_reports())
+    finally:
+        asyncio.run(engine.dispose())
+
+
+def test_drop_unused_expenses_removes_only_the_two_marked_rows(tmp_path: Path, monkeypatch):
+    db_path = tmp_path / "drop.sqlite3"
+    engine = create_async_engine(f"sqlite+aiosqlite:///{db_path}")
+    session_maker = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    async def _seed() -> None:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with session_maker() as session:
+            company = Company(name="CRM-DN", is_active=True, crm_mode="clinic")
+            session.add(company)
+            await session.flush()
+            session.add_all(
+                [
+                    FinanceOsvRow(
+                        company_id=company.id,
+                        txn_date=date(2026, 11, 28),
+                        revenue=Decimal("0"),
+                        expense=Decimal("1000"),
+                        bank="дс",
+                        basis="нафрушен чс",
+                        counterparty="Назаров Начиб",
+                        article="ФОТ",
+                        brief_category="Возврат",
+                        source="manual",
+                        external_key="crm:expense:81",
+                    ),
+                    FinanceOsvRow(
+                        company_id=company.id,
+                        txn_date=date(2026, 11, 25),
+                        revenue=Decimal("0"),
+                        expense=Decimal("100"),
+                        bank="Касса",
+                        article="ФОТ",
+                        brief_category="Расход",
+                        source="manual",
+                        external_key="crm:expense:22",
+                        expense_confirm="rejected",
+                    ),
+                    FinanceOsvRow(
+                        company_id=company.id,
+                        txn_date=date(2026, 11, 25),
+                        revenue=Decimal("0"),
+                        expense=Decimal("3000"),
+                        bank="дс",
+                        basis="барнома",
+                        brief_category="Расход",
+                        source="manual",
+                        external_key="crm:expense:20",
+                        expense_confirm="confirmed",
+                    ),
+                ]
+            )
+            await session.commit()
+
+    try:
+        asyncio.run(_seed())
+        monkeypatch.setattr(drop_unused, "AsyncSessionLocal", session_maker)
+        assert asyncio.run(drop_unused.ensure_crm_dn_drop_unused_expenses()) == 2
+        assert asyncio.run(drop_unused.ensure_crm_dn_drop_unused_expenses()) == 0
+
+        async def _left() -> list[str]:
+            async with session_maker() as session:
+                rows = (await session.execute(select(FinanceOsvRow))).scalars().all()
+                return [str(row.external_key) for row in rows]
+
+        assert asyncio.run(_left()) == ["crm:expense:20"]
     finally:
         asyncio.run(engine.dispose())
 

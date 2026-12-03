@@ -773,6 +773,14 @@ async def _run_startup_db_and_seed() -> None:
         logger.exception(
             "ensure_crm_dn_osv_negative_expenses_to_revenue failed; continuing startup"
         )
+    try:
+        from app.services.ensure_crm_dn_drop_unused_expenses import (
+            ensure_crm_dn_drop_unused_expenses,
+        )
+
+        await ensure_crm_dn_drop_unused_expenses()
+    except Exception:
+        logger.exception("ensure_crm_dn_drop_unused_expenses failed; continuing startup")
 
 
 @asynccontextmanager
