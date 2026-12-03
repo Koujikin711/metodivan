@@ -4551,6 +4551,59 @@ async def company_report(
             or 0
         )
     )
+    # Снятие оплаты курса пишет минус в ОСВ, но статус продажи не «возврат» — карточка его не видела.
+    adjust_rows = (
+        await db.execute(
+            select(FinanceOsvRow.revenue, FinanceOsvRow.expense, FinanceOsvRow.external_key).where(
+                FinanceOsvRow.company_id == company_id,
+                FinanceOsvRow.source == "kpi_payment_adjust",
+                FinanceOsvRow.txn_date >= ym_day_from,
+                FinanceOsvRow.txn_date <= ym_day_to,
+                or_(FinanceOsvRow.revenue < 0, FinanceOsvRow.expense < 0),
+            )
+        )
+    ).all()
+    adjust_sale_ids: list[int] = []
+    adjust_parsed: list[tuple[Decimal, int | None]] = []
+    for rev, exp, ext in adjust_rows:
+        rev_amt = Decimal(str(rev or 0))
+        exp_amt = Decimal(str(exp or 0))
+        amt = abs(rev_amt) if rev_amt < 0 else abs(exp_amt)
+        if amt <= 0:
+            continue
+        parts = (ext or "").split(":")
+        sale_id = int(parts[3]) if len(parts) >= 4 and parts[3].isdigit() else None
+        if sale_id is not None:
+            adjust_sale_ids.append(sale_id)
+        adjust_parsed.append((amt, sale_id))
+    sale_pipeline: dict[int, int | None] = {}
+    if adjust_sale_ids:
+        sale_pipe_rows = (
+            await db.execute(
+                select(SalesKpiManualSale.id, SalesKpiManualSale.pipeline_id).where(
+                    SalesKpiManualSale.company_id == company_id,
+                    SalesKpiManualSale.id.in_(adjust_sale_ids),
+                )
+            )
+        ).all()
+        sale_pipeline = {int(sid): (int(pid) if pid is not None else None) for sid, pid in sale_pipe_rows}
+    for amt, sale_id in adjust_parsed:
+        if sale_id is not None and sale_pipeline.get(sale_id) == pipeline_id:
+            refunds_manual += amt
+    journal_refunds = (
+        await db.execute(
+            select(FinanceOsvRow.expense).where(
+                FinanceOsvRow.company_id == company_id,
+                FinanceOsvRow.txn_date >= ym_day_from,
+                FinanceOsvRow.txn_date <= ym_day_to,
+                FinanceOsvRow.expense > 0,
+                FinanceOsvRow.brief_category == "Возврат",
+                or_(FinanceOsvRow.revenue.is_(None), FinanceOsvRow.revenue == 0),
+            )
+        )
+    ).all()
+    for (exp,) in journal_refunds:
+        refunds_manual += Decimal(str(exp or 0))
     # CRM-DN: блок «По направлениям» Metodi (остеопат/ТМС % врачам) не показываем.
     referral_rows: list[SalesKpiReferralDoctorRow] = []
 
