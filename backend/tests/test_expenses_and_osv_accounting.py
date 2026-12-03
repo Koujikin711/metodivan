@@ -169,6 +169,15 @@ def test_expenses_list_excludes_negative_and_migration_moves_legacy_rows(tmp_pat
         assert all(Decimal(str(r["expense"])) > 0 for r in listed)
         assert sum(Decimal(str(r["expense"])) for r in listed) == Decimal("6912.00")
 
+        refunds = client.get("/api/finance/expenses/refunds", params={"year": 2026, "month": 12})
+        assert refunds.status_code == 200, refunds.text
+        refund_rows = refunds.json()
+        assert sorted(Decimal(str(r["revenue"])) for r in refund_rows) == [
+            Decimal("-300.00"),
+            Decimal("-100.00"),
+        ]
+        assert all(Decimal(str(r["expense"])) == 0 for r in refund_rows)
+
         # Negative expense creation is rejected
         bad = client.post(
             "/api/finance/expenses",

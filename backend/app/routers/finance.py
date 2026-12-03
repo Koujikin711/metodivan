@@ -293,6 +293,39 @@ async def list_expenses(
     return [FinanceOsvRowRead.model_validate(r) for r in rows]
 
 
+@router.get("/expenses/refunds", response_model=list[FinanceOsvRowRead])
+async def list_expense_refunds(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentUser,
+    company_id: CurrentCompanyId,
+    year: int = Query(default_factory=lambda: datetime.now().year, ge=2020, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
+    limit: int = Query(default=200, ge=1, le=1000),
+) -> list[FinanceOsvRowRead]:
+    """Снятия оплаты и возвраты: минус к выручке. В итог расходов не входят."""
+    _assert_expenses_access(current_user)
+    if month is not None:
+        day_from = date(year, month, 1)
+        day_to = date(year, month, monthrange(year, month)[1])
+    else:
+        day_from = date(year, 1, 1)
+        day_to = date(year, 12, 31)
+    rows = (
+        await db.execute(
+            select(FinanceOsvRow)
+            .where(
+                FinanceOsvRow.company_id == company_id,
+                FinanceOsvRow.revenue < 0,
+                FinanceOsvRow.txn_date >= day_from,
+                FinanceOsvRow.txn_date <= day_to,
+            )
+            .order_by(FinanceOsvRow.txn_date.desc(), FinanceOsvRow.id.desc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return [FinanceOsvRowRead.model_validate(r) for r in rows]
+
+
 @router.get("/staff", response_model=list[FinanceStaffCard])
 async def list_pay_staff(
     db: Annotated[AsyncSession, Depends(get_db)],

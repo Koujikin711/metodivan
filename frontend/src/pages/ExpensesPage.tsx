@@ -66,6 +66,7 @@ type PayrollReport = {
 type ExpenseRow = {
   id: number;
   txn_date: string;
+  revenue?: number | string;
   expense: number | string;
   bank: string | null;
   basis: string | null;
@@ -401,6 +402,14 @@ function isRefundExpense(row: ExpenseRow): boolean {
   return (row.brief_category || "").trim().toLowerCase() === "возврат";
 }
 
+function refundServiceName(row: ExpenseRow): string {
+  const detail = (row.detail_category || "").trim();
+  const product = (row.product_service || "").trim();
+  if (detail && detail !== "Возвраты") return detail;
+  if (product && product !== "Возвраты") return product;
+  return detail || product || "—";
+}
+
 function expenseCountsAsSpend(row: ExpenseRow): boolean {
   return expenseCounts(row) && Number(row.expense || 0) > 0 && !isRefundExpense(row);
 }
@@ -664,6 +673,14 @@ export function ExpensesPage() {
       }),
     retry: 1,
   });
+  const refundsQuery = useQuery({
+    queryKey: ["finance-expense-refunds", year, month],
+    queryFn: () =>
+      apiFetch<ExpenseRow[]>(`/api/finance/expenses/refunds?year=${year}&month=${month}&limit=1000`, {
+        timeoutMs: 25_000,
+      }),
+    retry: 1,
+  });
 
   const pendingQuery = useQuery({
     queryKey: ["finance-expenses-pending"],
@@ -816,6 +833,11 @@ export function ExpensesPage() {
 
   const catalog = EXPENSE_CATALOG;
   const rows = listQuery.data ?? [];
+  const refundRows = refundsQuery.data ?? [];
+  const revenueRefundTotal = useMemo(
+    () => refundRows.reduce((sum, row) => sum + Math.abs(Number(row.revenue || 0)), 0),
+    [refundRows],
+  );
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase().replace(/ё/g, "е");
     if (!term) return rows;
@@ -1464,8 +1486,8 @@ export function ExpensesPage() {
               {listQuery.isLoading
                 ? "Итого: …"
                 : search.trim()
-                  ? `Найдено ${filtered.length} · ${money(total)} ${APP_CURRENCY}${refundTotal > 0 ? ` · Возвраты: ${money(refundTotal)} ${APP_CURRENCY}` : ""}`
-                  : `Итого: ${money(total)} ${APP_CURRENCY}${refundTotal > 0 ? ` · Возвраты: ${money(refundTotal)} ${APP_CURRENCY}` : ""}`}
+                  ? `Найдено ${filtered.length} · ${money(total)} ${APP_CURRENCY}`
+                  : `Итого: ${money(total)} ${APP_CURRENCY}${revenueRefundTotal > 0 ? ` · Возвраты: ${money(-revenueRefundTotal)} ${APP_CURRENCY}` : ""}`}
             </span>
           </div>
           {listQuery.isLoading ? (
@@ -1667,6 +1689,68 @@ export function ExpensesPage() {
           )}
           {!listQuery.isLoading && !listQuery.isError && filtered.length === 0 ? (
             <p className="expenses-print-empty">За этот месяц записей нет.</p>
+          ) : null}
+          {refundRows.length > 0 ? (
+            <div className="mt-4">
+              <div className="expenses-month__head">
+                <h2 className="expenses-month__title">Возвраты</h2>
+                <span className="expenses-month__total tabular-nums">
+                  {money(-revenueRefundTotal)} {APP_CURRENCY}
+                </span>
+              </div>
+              <p className="mb-2 text-xs mo-muted">
+                Снятия оплаты и возвраты. В итог расходов не входят, уменьшают выручку.
+              </p>
+              <ul className="expenses-month__cards md:hidden">
+                {refundRows.map((r) => (
+                  <li key={r.id} className="expenses-month__card">
+                    <div className="expenses-month__card-top">
+                      <div className="min-w-0">
+                        <div className="expenses-month__card-title">{r.counterparty || "Без клиента"}</div>
+                        <div className="expenses-month__card-meta">
+                          <span>{formatDateShort(r.txn_date)}</span>
+                          <span>{refundServiceName(r)}</span>
+                        </div>
+                      </div>
+                      <div className="expenses-month__card-sum tabular-nums">{money(r.revenue)}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="expenses-month__table-wrap hidden md:block">
+                <table className="expenses-month__table">
+                  <thead>
+                    <tr>
+                      <th>Дата</th>
+                      <th>Сумма</th>
+                      <th>Клиент</th>
+                      <th>Услуга</th>
+                      <th>Телефон</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {refundRows.map((r) => (
+                      <tr key={r.id}>
+                        <td className="tabular-nums whitespace-nowrap">{formatDateShort(r.txn_date)}</td>
+                        <td className="tabular-nums whitespace-nowrap font-semibold">{money(r.revenue)}</td>
+                        <td>{r.counterparty || "—"}</td>
+                        <td>{refundServiceName(r)}</td>
+                        <td className="tabular-nums whitespace-nowrap">{r.phone || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td>Возвраты</td>
+                      <td>
+                        {money(-revenueRefundTotal)} {APP_CURRENCY}
+                      </td>
+                      <td colSpan={3} />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
           ) : null}
           <ExpensesPrintSign />
         </section>
